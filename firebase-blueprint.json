@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, workspace preferences, and reminder configuration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "User email address (PII, owner-only)."
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Workspace or company name."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro", "business"],
+          "description": "Active subscription tier (defaults to free; upgrades managed server-side)."
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"],
+          "description": "Preferred billing cadence."
+        },
+        "preferredCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "SAR", "AED", "CAD", "AUD"],
+          "description": "Base currency for dashboard normalization."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ar"],
+          "description": "Interface language code."
+        },
+        "notify30Days": {
+          "type": "boolean",
+          "description": "Enable 30-day advance renewal alerts."
+        },
+        "notify7Days": {
+          "type": "boolean",
+          "description": "Enable 7-day advance renewal alerts."
+        },
+        "notify1Day": {
+          "type": "boolean",
+          "description": "Enable 1-day advance renewal alerts."
+        },
+        "emailDigestEnabled": {
+          "type": "boolean",
+          "description": "Opt-in flag for future server-side email digests."
+        },
+        "digestEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Target email address for future reminder digests."
+        },
+        "dismissedAlertIds": {
+          "type": "array",
+          "description": "Bounded list of dismissed alert identifiers (max 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "companyName",
+        "plan",
+        "billingCycle",
+        "preferredCurrency",
+        "language",
+        "notify30Days",
+        "notify7Days",
+        "notify1Day",
+        "emailDigestEnabled",
+        "digestEmail",
+        "dismissedAlertIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RenewalRecord": {
+      "title": "RenewalRecord",
+      "description": "Tracked subscription, contract, insurance policy, license, certificate, or domain renewal.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the renewal record."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Subscription", "Domain", "Insurance", "License", "Certificate", "Contract", "Other"],
+          "description": "Record category."
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Vendor or provider name."
+        },
+        "price": {
+          "type": "number",
+          "description": "Renewal cost in the record currency."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "SAR", "AED", "CAD", "AUD"],
+          "description": "ISO currency code."
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Start date (YYYY-MM-DD)."
+        },
+        "expirationDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Expiration or next renewal date (YYYY-MM-DD)."
+        },
+        "renewalFrequency": {
+          "type": "string",
+          "enum": ["Monthly", "Quarterly", "Annual", "Biennial", "One-time"],
+          "description": "Billing or renewal cadence."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional user notes."
+        },
+        "remindersEnabled": {
+          "type": "boolean",
+          "description": "Whether reminders are active for this item."
+        },
+        "reminderOffsets": {
+          "type": "array",
+          "description": "Selected advance reminder offsets in days (subset of [1, 7, 30])."
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Marks clearly labeled demo/sample records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "provider",
+        "price",
+        "currency",
+        "startDate",
+        "expirationDate",
+        "renewalFrequency",
+        "notes",
+        "remindersEnabled",
+        "reminderOffsets",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, preferences, and reminder settings."
+    },
+    "/users/{userId}/renewals/{renewalId}": {
+      "schema": { "$ref": "#/entities/RenewalRecord" },
+      "description": "User-owned renewal records scoped under the user document."
+    }
+  }
+}

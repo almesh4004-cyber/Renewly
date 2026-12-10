@@ -1,0 +1,6 @@
+{
+  "name": "Renewly",
+  "description": "Track subscriptions, renewals, expiration dates, contracts, insurance, licenses, certificates, and domain names in one unified workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

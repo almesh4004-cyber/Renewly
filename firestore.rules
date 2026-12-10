@@ -1,0 +1,181 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'companyName', 'plan', 'billingCycle',
+          'preferredCurrency', 'language', 'notify30Days', 'notify7Days',
+          'notify1Day', 'emailDigestEnabled', 'digestEmail', 'dismissedAlertIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'companyName', 'plan', 'billingCycle',
+          'preferredCurrency', 'language', 'notify30Days', 'notify7Days',
+          'notify1Day', 'emailDigestEnabled', 'digestEmail', 'dismissedAlertIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.companyName is string && data.companyName.size() <= 80
+        && data.plan in ['free', 'pro', 'business']
+        && data.billingCycle in ['monthly', 'annual']
+        && data.preferredCurrency in ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'CAD', 'AUD']
+        && data.language in ['en', 'ar']
+        && data.notify30Days is bool
+        && data.notify7Days is bool
+        && data.notify1Day is bool
+        && data.emailDigestEnabled is bool
+        && data.digestEmail is string && data.digestEmail.size() <= 160
+        && data.dismissedAlertIds is list && data.dismissedAlertIds.size() <= 100
+        && (data.dismissedAlertIds.size() == 0 || (data.dismissedAlertIds[0] is string && data.dismissedAlertIds[0].size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRenewalRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'provider', 'price', 'currency',
+          'startDate', 'expirationDate', 'renewalFrequency', 'notes',
+          'remindersEnabled', 'reminderOffsets', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'provider', 'price', 'currency',
+          'startDate', 'expirationDate', 'renewalFrequency', 'notes',
+          'remindersEnabled', 'reminderOffsets', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category in ['Subscription', 'Domain', 'Insurance', 'License', 'Certificate', 'Contract', 'Other']
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 80
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 10000000
+        && data.currency in ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'CAD', 'AUD']
+        && data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.expirationDate is string && data.expirationDate.size() == 10 && data.expirationDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.renewalFrequency in ['Monthly', 'Quarterly', 'Annual', 'Biennial', 'One-time']
+        && data.notes is string && data.notes.size() <= 500
+        && data.remindersEnabled is bool
+        && data.reminderOffsets is list && data.reminderOffsets.size() <= 3 && data.reminderOffsets.hasOnly([1, 7, 30])
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      // PII isolated strictly to owner
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().plan == 'free'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().plan == existing().plan
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile & Workspace Preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'email', 'companyName', 'billingCycle',
+            'preferredCurrency', 'language', 'updatedAt'
+          ]) ||
+          // Action: Update Reminder Preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'notify30Days', 'notify7Days', 'notify1Day',
+            'emailDigestEnabled', 'digestEmail', 'updatedAt'
+          ]) ||
+          // Action: Dismiss In-App Alerts
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'dismissedAlertIds', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isVerifiedUser() && isOwner(userId);
+
+      // Renewals subcollection gated by parent user document existence and ownership
+      match /renewals/{renewalId} {
+        allow get: if isValidId(userId) && isValidId(renewalId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(renewalId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidRenewalRecord(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(renewalId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidRenewalRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Renewal Record
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'provider', 'price', 'currency',
+              'startDate', 'expirationDate', 'renewalFrequency', 'notes',
+              'remindersEnabled', 'reminderOffsets', 'isSample', 'updatedAt'
+            ]) ||
+            // Action: Mark Renewed (advances expiration date)
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'expirationDate', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(renewalId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
